@@ -8,4 +8,7 @@ npc:
     z: 0
 chat:
   enabled: true
-  minimum-interval-seconds: 60
+ai:
+  enabled: true
+  model: gpt-4.1-mini
+  api-key: "PASTE_API_KEY_HERE"
