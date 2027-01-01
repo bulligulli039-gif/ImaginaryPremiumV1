@@ -38,8 +38,28 @@ public class ImaginaryListener implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             Player owner = Bukkit.getPlayer(ownerId);
             if (owner == null || !npcManager.hasNPC(owner)) return;
-            owner.sendMessage("§8[§bImaginary§8] §f" + conversationManager.reply(message));
+
+            String lower = message.toLowerCase(java.util.Locale.ROOT);
+            if (containsAny(lower, "cut wood", "chop wood", "wood काट", "लकड़ी काट", "lakdi kaat", "lakdi kato")) {
+                if (npcManager.startWoodcut(owner)) {
+                    owner.sendMessage("§8[§bCyberRider§8] §fTheek hai, paas ka tree dhoondh kar ek log kaat raha hoon.");
+                } else {
+                    owner.sendMessage("§8[§bCyberRider§8] §fYahan paas mein koi log block nahi mila.");
+                }
+                return;
+            }
+            if (containsAny(lower, "follow me", "mere peeche", "follow karo", "come here", "idhar aa")) {
+                owner.sendMessage("§8[§bCyberRider§8] §fTheek hai, main tumhare paas aa raha hoon.");
+                return;
+            }
+
+            owner.sendMessage("§8[§bCyberRider§8] §f" + conversationManager.reply(message));
         });
+    }
+
+    private boolean containsAny(String text, String... words) {
+        for (String word : words) if (text.contains(word)) return true;
+        return false;
     }
 
     @EventHandler
@@ -72,9 +92,9 @@ public class ImaginaryListener implements Listener {
         if (ThreadLocalRandom.current().nextInt(100) == 0) {
             player.getInventory().addItem(reward).values().forEach(leftover ->
                 player.getWorld().dropItemNaturally(player.getLocation(), leftover));
-            player.sendMessage("§aLucky! The Imaginary drop became a real item.");
+            player.sendMessage("§aLucky! The CyberRider drop became a real item.");
         } else {
-            player.sendMessage("§7The Imaginary drop vanished.");
+            player.sendMessage("§7The CyberRider drop vanished.");
         }
     }
 }
