@@ -2,8 +2,8 @@ package me.imaginary.premium;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.citizensnpcs.api.npc.NPC;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -49,7 +49,12 @@ public class ImaginaryListener implements Listener {
 
     public void dropFakeItem(Player owner, ItemStack stack) {
         if (!npcManager.hasNPC(owner) || stack == null || stack.getType().isAir()) return;
-        Item dropped = owner.getWorld().dropItem(owner.getLocation().add(0, 1, 0), stack.clone());
+        NPC npc = npcManager.getNPC(owner);
+        if (npc == null || !npc.isSpawned()) return;
+
+        Item dropped = npc.getEntity().getWorld().dropItem(
+            npc.getEntity().getLocation().clone().add(0, 1, 0), stack.clone()
+        );
         dropped.setMetadata(FAKE_ITEM_KEY, new FixedMetadataValue(plugin, owner.getUniqueId().toString()));
         dropped.setPickupDelay(0);
         dropped.setGlowing(true);
@@ -61,10 +66,10 @@ public class ImaginaryListener implements Listener {
         if (!item.hasMetadata(FAKE_ITEM_KEY) || !(event.getEntity() instanceof Player player)) return;
 
         event.setCancelled(true);
+        ItemStack reward = item.getItemStack().clone();
         item.remove();
-        boolean genuine = ThreadLocalRandom.current().nextInt(100) == 0;
-        if (genuine) {
-            ItemStack reward = item.getItemStack().clone();
+
+        if (ThreadLocalRandom.current().nextInt(100) == 0) {
             player.getInventory().addItem(reward).values().forEach(leftover ->
                 player.getWorld().dropItemNaturally(player.getLocation(), leftover));
             player.sendMessage("§aLucky! The Imaginary drop became a real item.");
