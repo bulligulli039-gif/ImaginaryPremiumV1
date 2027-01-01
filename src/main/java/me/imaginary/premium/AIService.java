@@ -13,14 +13,15 @@ public final class AIService {
  private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
  public AIService(ImaginaryPremiumV1 plugin){this.plugin=plugin;}
 
- public CompletableFuture<String> reply(String message){
+ public CompletableFuture<String> reply(String message){ return reply(message, "NPC"); }
+ public CompletableFuture<String> reply(String message, String npcName){
   return CompletableFuture.supplyAsync(()->{
    if(!plugin.getConfig().getBoolean("ai.enabled",true)) return "AI chat abhi disabled hai.";
    String key=plugin.getConfig().getString("ai.api-key","").trim();
    if(key.isEmpty()||key.startsWith("PASTE_")) return "AI API key set nahi hai. Admin config.yml mein key add kare.";
    String provider=plugin.getConfig().getString("ai.provider","gemini").trim().toLowerCase();
    try{
-    String system="You are CyberRider, a friendly Minecraft companion. Reply naturally in the player's language (Hindi, Hinglish or English). Never claim you performed a Minecraft action unless the plugin confirms it. Be honest about actions that are not yet supported.";
+    String system="You are "+npcName+", a friendly Minecraft companion NPC. Your in-game name is "+npcName+". Reply naturally in the player's language (Hindi, Hinglish or English). Never claim you performed a Minecraft action unless the plugin confirms it. Be honest about actions that are not yet supported.";
     String model=plugin.getConfig().getString("ai.model","gemini-2.5-flash").trim();
     HttpRequest req;
     if(provider.equals("gemini")){
