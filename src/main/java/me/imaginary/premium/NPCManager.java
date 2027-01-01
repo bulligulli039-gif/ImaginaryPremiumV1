@@ -34,7 +34,14 @@ public class NPCManager {
 
     public boolean spawn(Player player, String mode) {
         remove(player);
-        String name = plugin.getConfig().getString("npc.name", "CyberRider");
+        String format = plugin.getConfig().getString("npc.name-format", "{player}{number}");
+        String playerName = player.getName();
+        if (playerName.length() > 14) playerName = playerName.substring(0, 14);
+        String name = format.replace("{player}", playerName)
+            .replace("{username}", player.getName())
+            .replace("{number}", String.valueOf(ThreadLocalRandom.current().nextInt(10, 100)));
+        if (name.isBlank()) name = "Player" + ThreadLocalRandom.current().nextInt(10, 100);
+        if (name.length() > 16) name = name.substring(0, 16);
         NPC npc = CitizensAPI.getNPCRegistry().createNPC(EntityType.PLAYER, name);
         if (mode.equalsIgnoreCase("copy")) appearance.applyCopy(npc, player);
         else appearance.applyRandom(npc);
