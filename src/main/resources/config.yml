@@ -1,0 +1,10 @@
+npc:
+  default-mode: random
+  lifetime-hours: 12
+  spawn-offset:
+    x: 2
+    y: 0
+    z: 0
+chat:
+  enabled: true
+  minimum-interval-seconds: 60
