@@ -1,14 +1,15 @@
 package me.imaginary.premium;
 
+import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class ImaginaryPremiumV1 extends JavaPlugin {
     private NPCManager npcManager;
-    private ChatManager chatManager;
-    private ConversationManager conversationManager;
+    private ImaginaryListener listener;
 
     @Override
     public void onEnable() {
@@ -20,11 +21,8 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
         }
 
         npcManager = new NPCManager(this, new AppearanceManager());
-        chatManager = new ChatManager();
-        conversationManager = new ConversationManager();
-        getServer().getPluginManager().registerEvents(
-            new ImaginaryListener(this, npcManager, chatManager, conversationManager), this
-        );
+        listener = new ImaginaryListener(this, npcManager, new ChatManager(), new ConversationManager());
+        getServer().getPluginManager().registerEvents(listener, this);
         getLogger().info("ImaginaryPremiumV1 enabled. Citizens integration ready.");
     }
 
@@ -42,6 +40,7 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
         if (args.length == 0) {
             player.sendMessage("§b/imaginary spawn random");
             player.sendMessage("§b/imaginary spawn copy");
+            player.sendMessage("§b/imaginary drop");
             player.sendMessage("§b/imaginary remove");
             player.sendMessage("§b/imaginary status");
             return true;
@@ -55,8 +54,20 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
             }
             boolean success = npcManager.spawn(player, mode);
             player.sendMessage(success
-                ? "§aImaginary NPC spawned in " + mode + " mode. It will follow you for up to 12 hours."
+                ? "§aImaginary NPC spawned in " + mode + " mode."
                 : "§cNPC could not spawn. Check the server console.");
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("drop")) {
+            if (!npcManager.hasNPC(player)) {
+                player.sendMessage("§cSpawn your Imaginary NPC first.");
+                return true;
+            }
+            Material[] drops = {Material.IRON_INGOT, Material.GOLD_INGOT, Material.EMERALD, Material.DIAMOND, Material.BREAD};
+            Material selected = drops[java.util.concurrent.ThreadLocalRandom.current().nextInt(drops.length)];
+            listener.dropFakeItem(player, new ItemStack(selected));
+            player.sendMessage("§eYour Imaginary NPC dropped something nearby!");
             return true;
         }
 
@@ -75,10 +86,6 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
 
         player.sendMessage("§cUnknown command. Use /imaginary.");
         return true;
-    }
-
-    public NPCManager getNPCManager() {
-        return npcManager;
     }
 
     @Override
