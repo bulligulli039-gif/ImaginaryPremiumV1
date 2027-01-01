@@ -20,7 +20,7 @@ public final class AIService {
     HttpRequest req=HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/chat/completions")).timeout(Duration.ofSeconds(35)).header("Authorization","Bearer "+key).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();
     HttpResponse<String> res=client.send(req,HttpResponse.BodyHandlers.ofString());
     if(res.statusCode()<200||res.statusCode()>=300){plugin.getLogger().warning("AI API HTTP "+res.statusCode());return "AI service se connect nahi ho pa raha. API key check karo.";}
-    Matcher m=Pattern.compile("\"content\"\\s*:\\s*\"((?:\\\\.|[^\\\\"])*)\"").matcher(res.body());
+    Matcher m=Pattern.compile("\"content\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(res.body());
     if(!m.find())return "AI reply read nahi ho paya.";
     return unesc(m.group(1));
    }catch(Exception e){plugin.getLogger().warning("AI request failed: "+e.getClass().getSimpleName());return "AI connection fail hua. Internet aur API key check karo.";}
