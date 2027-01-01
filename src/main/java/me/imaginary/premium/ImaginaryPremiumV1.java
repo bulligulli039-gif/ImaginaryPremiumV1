@@ -40,13 +40,14 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
         if (args.length == 0) {
             player.sendMessage("§b/imaginary spawn random");
             player.sendMessage("§b/imaginary spawn copy");
+            player.sendMessage("§b/imaginary spawner copy");
             player.sendMessage("§b/imaginary drop");
             player.sendMessage("§b/imaginary remove");
             player.sendMessage("§b/imaginary status");
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("spawn")) {
+        if (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("spawner")) {
             String mode = args.length > 1 ? args[1] : "random";
             if (!mode.equalsIgnoreCase("random") && !mode.equalsIgnoreCase("copy")) {
                 player.sendMessage("§cUse random or copy.");
