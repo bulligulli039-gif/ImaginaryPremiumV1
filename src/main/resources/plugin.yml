@@ -1,0 +1,17 @@
+name: ImaginaryPremiumV1
+version: 1.0.0
+main: me.imaginary.premium.ImaginaryPremiumV1
+api-version: '26.2'
+author: ImaginaryTeam
+description: Imaginary Player Friendship System
+depend:
+  - Citizens
+commands:
+  imaginary:
+    description: ImaginaryPremium main command
+    usage: /imaginary
+    aliases: [imp]
+permissions:
+  imaginary.admin:
+    description: Admin permission
+    default: op
