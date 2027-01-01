@@ -53,7 +53,8 @@ public class ImaginaryListener implements Listener {
                 tell(owner, conversationManager.reply(msg)); return;
             }
             tell(owner, "Soch raha hoon...");
-            aiService.reply(msg).thenAccept(reply -> Bukkit.getScheduler().runTask(plugin, () -> {
+            String npcName = npcManager.getNPC(owner) != null ? npcManager.getNPC(owner).getName() : "NPC";
+            aiService.reply(msg, npcName).thenAccept(reply -> Bukkit.getScheduler().runTask(plugin, () -> {
                 Player online = Bukkit.getPlayer(id);
                 if (online != null && npcManager.hasNPC(online)) tell(online, reply);
             }));
@@ -61,7 +62,9 @@ public class ImaginaryListener implements Listener {
     }
 
     private void tell(Player player, String message) {
-        player.sendMessage("§8[§bCyberRider§8] §f" + message);
+        NPC npc = npcManager.getNPC(player);
+        String npcName = npc != null ? npc.getName() : "NPC";
+        player.sendMessage("§8[§b" + npcName + "§8] §f" + message);
     }
     private boolean has(String s, String... words) {
         for (String w : words) if (s.contains(w)) return true;
@@ -87,7 +90,7 @@ public class ImaginaryListener implements Listener {
         item.remove();
         if (ThreadLocalRandom.current().nextInt(100) == 0) {
             p.getInventory().addItem(reward).values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
-            p.sendMessage("§aLucky! The CyberRider drop became a real item.");
+            p.sendMessage("§aLucky! The NPC drop became a real item.");
         } else p.sendMessage("§7The CyberRider drop vanished.");
     }
 }
