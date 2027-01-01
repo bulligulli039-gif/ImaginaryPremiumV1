@@ -1,5 +1,6 @@
 npc:
   name: CyberRider
+  name-format: "{player}{number}"
   default-mode: random
   lifetime-hours: 12
   spawn-offset:
