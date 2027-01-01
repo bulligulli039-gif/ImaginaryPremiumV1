@@ -45,11 +45,11 @@ public final class AIService {
   });
  }
  private static String extractGemini(String json){
-  Matcher m=Pattern.compile("\\\"text\\\"\\\\s*:\\s*\\\"((?:\\\\\\\\.|[^\\\"\\\\])*)\\\"").matcher(json);
+  Matcher m=Pattern.compile("\"text\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(json);
   return m.find()?unesc(m.group(1)):null;
  }
  private static String extractOpenAI(String json){
-  Matcher m=Pattern.compile("\\\"content\\\"\\\\s*:\\s*\\\"((?:\\\\\\\\.|[^\\\"\\\\])*)\\\"").matcher(json);
+  Matcher m=Pattern.compile("\"content\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(json);
   return m.find()?unesc(m.group(1)):null;
  }
  private static String esc(String s){return s.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n").replace("\r","\\r").replace("\t","\\t");}
