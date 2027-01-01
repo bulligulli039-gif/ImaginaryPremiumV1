@@ -4,6 +4,8 @@ import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.npc.NPC;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
@@ -17,6 +19,7 @@ public class NPCManager {
     private final Map<UUID, NPC> npcs = new HashMap<>();
     private final Map<UUID, BukkitTask> expiryTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> behaviorTasks = new HashMap<>();
+    private final Map<UUID, Location> woodTargets = new HashMap<>();
     private final AppearanceManager appearance;
     private final ImaginaryPremiumV1 plugin;
 
@@ -27,16 +30,19 @@ public class NPCManager {
 
     public boolean spawn(Player player, String mode) {
         remove(player);
-        String name = NameGenerator.generate();
+        String name = plugin.getConfig().getString("npc.name", "CyberRider");
         NPC npc = CitizensAPI.getNPCRegistry().createNPC(EntityType.PLAYER, name);
 
         if (mode.equalsIgnoreCase("copy")) appearance.applyCopy(npc, player);
         else appearance.applyRandom(npc);
 
-        Location spawnAt = player.getLocation().clone().add(2, 0, 0);
+        Location spawnAt = player.getLocation().clone().add(
+            plugin.getConfig().getDouble("npc.spawn-offset.x", 2),
+            plugin.getConfig().getDouble("npc.spawn-offset.y", 0),
+            plugin.getConfig().getDouble("npc.spawn-offset.z", 0)
+        );
         if (!npc.spawn(spawnAt)) {
             npc.destroy();
-            NameGenerator.release(name);
             return false;
         }
 
@@ -47,7 +53,7 @@ public class NPCManager {
         long lifetimeTicks = hours * 60L * 60L * 20L;
         BukkitTask expiry = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Player owner = Bukkit.getPlayer(player.getUniqueId());
-            if (owner != null) owner.sendMessage("§eYour Imaginary NPC session has ended.");
+            if (owner != null) owner.sendMessage("§eYour CyberRider session has ended.");
             removeById(player.getUniqueId());
         }, lifetimeTicks);
         expiryTasks.put(player.getUniqueId(), expiry);
@@ -63,25 +69,89 @@ public class NPCManager {
             }
 
             Location npcLocation = npc.getEntity().getLocation();
-            double distance = npcLocation.distanceSquared(owner.getLocation());
-            if (distance > 100) {
-                npc.getNavigator().setTarget(owner.getLocation());
+            Location ownerLocation = owner.getLocation();
+            if (!npcLocation.getWorld().equals(ownerLocation.getWorld())) {
+                npc.getNavigator().setTarget(ownerLocation);
                 return;
             }
 
-            // Short wandering steps near the owner; the next cycle recentres on the owner.
-            if (!npc.getNavigator().isNavigating()
-                    && ThreadLocalRandom.current().nextInt(4) == 0) {
-                double dx = ThreadLocalRandom.current().nextDouble(-4.0, 4.0);
-                double dz = ThreadLocalRandom.current().nextDouble(-4.0, 4.0);
-                Location destination = owner.getLocation().clone().add(dx, 0, dz);
+            // Face the owner so the NPC does not stare in one direction.
+            Location eye = owner.getEyeLocation();
+            Location current = npc.getEntity().getLocation();
+            org.bukkit.util.Vector direction = eye.toVector().subtract(current.clone().add(0, 1.6, 0).toVector());
+            if (direction.lengthSquared() > 0.001) {
+                org.bukkit.util.Vector flat = direction.clone().setY(0).normalize();
+                float yaw = (float) Math.toDegrees(Math.atan2(-flat.getX(), flat.getZ()));
+                float pitch = (float) -Math.toDegrees(Math.atan2(direction.getY(), Math.sqrt(direction.getX()*direction.getX()+direction.getZ()*direction.getZ())));
+                npc.getEntity().setRotation(yaw, pitch);
+            }
+
+            Location woodTarget = woodTargets.get(ownerId);
+            if (woodTarget != null) {
+                if (!woodTarget.getWorld().equals(npcLocation.getWorld())
+                        || woodTarget.getBlock().getType().isAir()) {
+                    woodTargets.remove(ownerId);
+                    owner.sendMessage("§7CyberRider: Abhi aas-paas kaatne layak lakdi nahi mili.");
+                } else if (npcLocation.distanceSquared(woodTarget) <= 4.0) {
+                    Block block = woodTarget.getBlock();
+                    if (isLog(block.getType())) {
+                        block.breakNaturally();
+                        owner.sendMessage("§aCyberRider ne ek log block kaat diya.");
+                    }
+                    woodTargets.remove(ownerId);
+                    npc.getNavigator().cancelNavigation();
+                } else if (!npc.getNavigator().isNavigating()) {
+                    npc.getNavigator().setTarget(woodTarget);
+                }
+                return;
+            }
+
+            double distance = npcLocation.distanceSquared(ownerLocation);
+            if (distance > 16 && !npc.getNavigator().isNavigating()) {
+                npc.getNavigator().setTarget(ownerLocation);
+            } else if (distance < 4 && !npc.getNavigator().isNavigating()
+                    && ThreadLocalRandom.current().nextInt(5) == 0) {
+                double dx = ThreadLocalRandom.current().nextDouble(-2.5, 2.5);
+                double dz = ThreadLocalRandom.current().nextDouble(-2.5, 2.5);
+                Location destination = ownerLocation.clone().add(dx, 0, dz);
                 if (destination.getBlock().isPassable()
                         && destination.clone().add(0, 1, 0).getBlock().isPassable()) {
                     npc.getNavigator().setTarget(destination);
                 }
             }
-        }, 20L, 40L);
+        }, 10L, 10L);
         behaviorTasks.put(ownerId, task);
+    }
+
+    public boolean startWoodcut(Player owner) {
+        NPC npc = getNPC(owner);
+        if (npc == null || !npc.isSpawned()) return false;
+        Location origin = owner.getLocation();
+        Block nearest = null;
+        double best = Double.MAX_VALUE;
+        for (int x = -8; x <= 8; x++) {
+            for (int y = -3; y <= 5; y++) {
+                for (int z = -8; z <= 8; z++) {
+                    Block block = origin.clone().add(x, y, z).getBlock();
+                    if (!isLog(block.getType())) continue;
+                    double distance = block.getLocation().distanceSquared(npc.getEntity().getLocation());
+                    if (distance < best) {
+                        best = distance;
+                        nearest = block;
+                    }
+                }
+            }
+        }
+        if (nearest == null) return false;
+        woodTargets.put(owner.getUniqueId(), nearest.getLocation());
+        npc.getNavigator().setTarget(nearest.getLocation());
+        return true;
+    }
+
+    private boolean isLog(Material material) {
+        String name = material.name();
+        return name.endsWith("_LOG") || name.endsWith("_WOOD") || name.equals("CRIMSON_STEM")
+            || name.equals("WARPED_STEM") || name.equals("BAMBOO_BLOCK");
     }
 
     public NPC getNPC(Player player) {
@@ -97,14 +167,13 @@ public class NPCManager {
         if (expiry != null) expiry.cancel();
         BukkitTask behavior = behaviorTasks.remove(ownerId);
         if (behavior != null) behavior.cancel();
+        woodTargets.remove(ownerId);
 
         NPC npc = npcs.remove(ownerId);
         if (npc != null) {
-            String name = npc.getName();
             npc.getNavigator().cancelNavigation();
             if (npc.isSpawned()) npc.despawn();
             npc.destroy();
-            NameGenerator.release(name);
         }
     }
 
