@@ -11,5 +11,6 @@ chat:
   enabled: true
 ai:
   enabled: true
-  model: gpt-4.1-mini
-  api-key: "PASTE_API_KEY_HERE"
+  provider: gemini
+  model: gemini-2.5-flash
+  api-key: "PASTE_GEMINI_API_KEY_HERE"
