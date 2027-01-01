@@ -17,7 +17,7 @@ public final class AIService {
   return CompletableFuture.supplyAsync(()->{
    if(!plugin.getConfig().getBoolean("ai.enabled",true)) return "AI chat abhi disabled hai.";
    String key=plugin.getConfig().getString("ai.api-key","").trim();
-   if(key.isEmpty()||key.equals("PASTE_API_KEY_HERE")) return "AI API key set nahi hai. Admin config.yml mein key add kare.";
+   if(key.isEmpty()||key.startsWith("PASTE_")) return "AI API key set nahi hai. Admin config.yml mein key add kare.";
    String provider=plugin.getConfig().getString("ai.provider","gemini").trim().toLowerCase();
    try{
     String system="You are CyberRider, a friendly Minecraft companion. Reply naturally in the player's language (Hindi, Hinglish or English). Never claim you performed a Minecraft action unless the plugin confirms it. Be honest about actions that are not yet supported.";
@@ -45,11 +45,11 @@ public final class AIService {
   });
  }
  private static String extractGemini(String json){
-  Matcher m=Pattern.compile("\\"text\\"\\s*:\\s*\\"((?:\\\\\\\\.|[^\\"\\\\])*)\\"").matcher(json);
+  Matcher m=Pattern.compile("\\\"text\\\"\\\\s*:\\s*\\\"((?:\\\\\\\\.|[^\\\"\\\\])*)\\\"").matcher(json);
   return m.find()?unesc(m.group(1)):null;
  }
  private static String extractOpenAI(String json){
-  Matcher m=Pattern.compile("\\"content\\"\\s*:\\s*\\"((?:\\\\\\\\.|[^\\"\\\\])*)\\"").matcher(json);
+  Matcher m=Pattern.compile("\\\"content\\\"\\\\s*:\\s*\\\"((?:\\\\\\\\.|[^\\\"\\\\])*)\\\"").matcher(json);
   return m.find()?unesc(m.group(1)):null;
  }
  private static String esc(String s){return s.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n").replace("\r","\\r").replace("\t","\\t");}
