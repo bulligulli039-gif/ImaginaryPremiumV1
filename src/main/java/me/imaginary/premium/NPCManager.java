@@ -66,6 +66,7 @@ public class NPCManager {
     }
 
     private void startBehavior(UUID ownerId, NPC npc) {
+        int[] autonomousTick = {0};
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             Player owner = Bukkit.getPlayer(ownerId);
             if (owner == null || !owner.isOnline() || !npc.isSpawned()) { removeById(ownerId); return; }
@@ -80,6 +81,9 @@ public class NPCManager {
             if (handleTarget(owner, npc, mineTargets, "mine")) return;
             if (handleTarget(owner, npc, farmTargets, "farm")) return;
             if (stopped.contains(ownerId) || !plugin.getConfig().getBoolean("npc.autonomous.enabled", true)) return;
+            if (++autonomousTick[0] % 4 == 0 && plugin.getConfig().getBoolean("npc.autonomous.defend-owner", true)) {
+                if (defendOwner(owner)) return;
+            }
             double distance = npcLocation.distanceSquared(ownerLocation);
             double followDistance = plugin.getConfig().getDouble("npc.autonomous.follow-distance", 4.0);
             double wanderRadius = plugin.getConfig().getDouble("npc.autonomous.wander-radius", 5.0);
@@ -234,8 +238,8 @@ public class NPCManager {
         if (!base.getWorld().equals(owner.getWorld())) return false;
         // Validate a compact 3x3 hut footprint before changing any blocks.
         for (int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) for(int y=0;y<=2;y++) {
-            Material type=base.clone().add(x,y,z).getBlock().getType();
-            if (!type.isAir() && !type.isReplaceable()) return false;
+            Block space=base.clone().add(x,y,z).getBlock();
+            if (!space.isPassable()) return false;
         }
         consume(owner, plank, 32);
         for (int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) {
