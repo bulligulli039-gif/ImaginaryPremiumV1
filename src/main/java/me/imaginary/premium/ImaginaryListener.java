@@ -8,6 +8,7 @@ import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.metadata.FixedMetadataValue;
 import java.util.UUID;
@@ -71,6 +72,11 @@ public class ImaginaryListener implements Listener {
         return false;
     }
     @EventHandler public void onOwnerQuit(PlayerQuitEvent e) { npcManager.remove(e.getPlayer()); }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Bukkit.getScheduler().runTask(plugin, () -> npcManager.hideFrom(event.getPlayer()));
+    }
 
     public void dropFakeItem(Player owner, ItemStack stack) {
         if (!npcManager.hasNPC(owner) || stack == null || stack.getType().isAir()) return;
