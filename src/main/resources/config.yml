@@ -1,8 +1,12 @@
 npc:
-  name: CyberRider
-  name-format: "{player}{number}"
+  name: NPC
+  name-format: "{name}"
   default-mode: random
   lifetime-hours: 12
+  autonomous:
+    enabled: true
+    follow-distance: 4.0
+    wander-radius: 5.0
   spawn-offset:
     x: 2
     y: 0
