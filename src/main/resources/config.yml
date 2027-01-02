@@ -39,3 +39,24 @@ actions:
     enabled: true
   defense:
     enabled: true
+
+# PvP training presets. Training setup does not attack real players.
+pvp-training:
+  enabled: true
+  default-style: MIXED
+  default-difficulty: NORMAL
+  available-styles:
+    - CPVP
+    - PEARL
+    - SWORD
+    - AXE
+    - SHIELD
+    - BOW
+    - CROSSBOW
+    - MACE
+    - MIXED
+  available-difficulties:
+    - EASY
+    - NORMAL
+    - HARD
+    - PRO
