@@ -229,7 +229,7 @@ public class NPCManager {
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
         Material plank = firstPlank(owner);
-        if (plank == null || count(owner, plank) < 40) return false;
+        if (plank == null || count(owner, plank) < 32) return false;
         Location base = npc.getEntity().getLocation().getBlock().getLocation();
         if (!base.getWorld().equals(owner.getWorld())) return false;
         // Validate a compact 3x3 hut footprint before changing any blocks.
@@ -237,7 +237,7 @@ public class NPCManager {
             Material type=base.clone().add(x,y,z).getBlock().getType();
             if (!type.isAir() && !type.isReplaceable()) return false;
         }
-        consume(owner, plank, 40);
+        consume(owner, plank, 32);
         for (int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) {
             base.clone().add(x,-1,z).getBlock().setType(plank);
             base.clone().add(x,2,z).getBlock().setType(plank);
@@ -311,7 +311,6 @@ public class NPCManager {
             .map(e -> (org.bukkit.entity.LivingEntity)e)
             .min(java.util.Comparator.comparingDouble(e -> e.getLocation().distanceSquared(owner.getLocation()))).orElse(null);
         if(target==null) return false;
-        npc.getNavigator().setTarget(target, true);
         target.damage(3.0, npc.getEntity());
         owner.sendMessage("§a"+npc.getName()+" ne nearby hostile mob par attack kiya.");
         return true;
