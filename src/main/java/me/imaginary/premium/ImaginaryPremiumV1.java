@@ -10,6 +10,7 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
     private NPCManager npcManager;
     private ImaginaryListener listener;
     private PvPTrainingManager pvpTraining;
+    private DuelManager duelManager;
 
     @Override
     public void onEnable() {
@@ -21,6 +22,8 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
         }
         npcManager = new NPCManager(this, new AppearanceManager());
         pvpTraining = new PvPTrainingManager(this);
+        duelManager = new DuelManager(this);
+        getServer().getPluginManager().registerEvents(duelManager, this);
         listener = new ImaginaryListener(this, npcManager, new ChatManager(),
                 new ConversationManager(), new AIService(this));
         getServer().getPluginManager().registerEvents(listener, this);
@@ -40,6 +43,10 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
         if (args.length == 0 || args[0].equalsIgnoreCase("help")
                 || args[0].equalsIgnoreCase("commands")) {
             sendHelp(player);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("duel")) {
+            handleDuelCommand(player, args);
             return true;
         }
         if (args[0].equalsIgnoreCase("pvp")) {
@@ -89,8 +96,24 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
         player.sendMessage("§e/imaginary status §7- Check your NPC");
         player.sendMessage("§e/imaginary drop §7- Make your NPC drop a sample item");
         player.sendMessage("§e/imaginary remove §7- Remove your NPC");
+        player.sendMessage("§e/imaginary duel <player> §7- Invite a player to a duel");
+        player.sendMessage("§e/imaginary duel accept|deny|end §7- Manage duel consent");
         player.sendMessage("§e/imaginary pvp help §7- PvP training preset commands");
         player.sendMessage("§8NPC actions depend on enabled features and available blocks.");
+    }
+
+    private void handleDuelCommand(Player player, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage("§e/imaginary duel <player|accept|deny|end>");
+            return;
+        }
+        String sub = args[1].toLowerCase(java.util.Locale.ROOT);
+        if (sub.equals("accept")) { if (!duelManager.accept(player)) player.sendMessage("§cNo valid duel invitation to accept."); return; }
+        if (sub.equals("deny")) { if (!duelManager.deny(player)) player.sendMessage("§cNo duel invitation to decline."); return; }
+        if (sub.equals("end")) { if (!duelManager.end(player)) player.sendMessage("§cYou are not in a duel session."); return; }
+        Player target = getServer().getPlayerExact(args[1]);
+        if (target == null) { player.sendMessage("§cPlayer not found or not online."); return; }
+        if (!duelManager.invite(player, target)) player.sendMessage("§cCannot send invite. Check that neither player is already in a duel.");
     }
 
     private void handlePvpCommand(Player player, String[] args) {
