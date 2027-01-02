@@ -133,7 +133,7 @@ public class NPCManager {
         if ((kind.equals("wood") && isLog(block.getType())) || (kind.equals("mine") && isOre(block.getType()))
                 || (kind.equals("farm") && isCrop(block.getType()) && block.getBlockData() instanceof Ageable age && age.getAge() >= age.getMaximumAge())) {
             Material crop = block.getType();
-            java.util.Collection<ItemStack> drops = block.getDrops(tool.getType().isAir() ? null : tool);
+            java.util.Collection<ItemStack> drops = tool.getType().isAir() ? block.getDrops() : block.getDrops(tool);
             block.setType(Material.AIR);
             for (ItemStack drop : drops) {
                 Map<Integer, ItemStack> overflow = bag.addItem(drop.clone());
