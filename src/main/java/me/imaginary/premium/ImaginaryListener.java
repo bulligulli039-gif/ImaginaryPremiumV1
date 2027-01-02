@@ -97,6 +97,6 @@ public class ImaginaryListener implements Listener {
         if (ThreadLocalRandom.current().nextInt(100) == 0) {
             p.getInventory().addItem(reward).values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
             p.sendMessage("§aLucky! The NPC drop became a real item.");
-        } else p.sendMessage("§7The CyberRider drop vanished.");
+        } else p.sendMessage("§7The NPC drop vanished.");
     }
 }
