@@ -34,13 +34,12 @@ public class NPCManager {
 
     public boolean spawn(Player player, String mode) {
         remove(player);
-        String format = plugin.getConfig().getString("npc.name-format", "{player}{number}");
-        String playerName = player.getName();
-        if (playerName.length() > 14) playerName = playerName.substring(0, 14);
-        String name = format.replace("{player}", playerName)
-            .replace("{username}", player.getName())
-            .replace("{number}", String.valueOf(ThreadLocalRandom.current().nextInt(10, 100)));
-        if (name.isBlank()) name = "Player" + ThreadLocalRandom.current().nextInt(10, 100);
+        String generatedName = NameGenerator.generate();
+        String format = plugin.getConfig().getString("npc.name-format", "{name}");
+        String name = format.replace("{name}", generatedName)
+            .replace("{player}", player.getName())
+            .replace("{username}", player.getName());
+        if (name.isBlank()) name = generatedName;
         if (name.length() > 16) name = name.substring(0, 16);
         NPC npc = CitizensAPI.getNPCRegistry().createNPC(EntityType.PLAYER, name);
         if (mode.equalsIgnoreCase("copy")) appearance.applyCopy(npc, player);
@@ -58,7 +57,7 @@ public class NPCManager {
         long hours = Math.max(1L, plugin.getConfig().getLong("npc.lifetime-hours", 12L));
         BukkitTask expiry = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Player owner = Bukkit.getPlayer(player.getUniqueId());
-            if (owner != null) owner.sendMessage("§eYour CyberRider session has ended.");
+            if (owner != null) owner.sendMessage("§eYour NPC session has ended.");
             removeById(player.getUniqueId());
         }, hours * 60L * 60L * 20L);
         expiryTasks.put(player.getUniqueId(), expiry);
@@ -82,12 +81,12 @@ public class NPCManager {
             if (woodTarget != null) {
                 if (!woodTarget.getWorld().equals(npcLocation.getWorld()) || woodTarget.getBlock().getType().isAir()) {
                     woodTargets.remove(ownerId);
-                    owner.sendMessage("§7CyberRider: Abhi paas mein kaatne layak lakdi nahi mili.");
+                    owner.sendMessage("§7NPC: Abhi paas mein kaatne layak lakdi nahi mili.");
                 } else if (npcLocation.distanceSquared(woodTarget) <= 4.0) {
                     Block block = woodTarget.getBlock();
                     if (isLog(block.getType())) {
                         block.breakNaturally();
-                        owner.sendMessage("§aCyberRider ne ek log block kaat diya.");
+                        owner.sendMessage("§aNPC ne ek log block kaat diya.");
                     }
                     woodTargets.remove(ownerId);
                     npc.getNavigator().cancelNavigation();
@@ -95,14 +94,17 @@ public class NPCManager {
                 return;
             }
             if (stopped.contains(ownerId)) return;
+            if (!plugin.getConfig().getBoolean("npc.autonomous.enabled", true)) return;
             double distance = npcLocation.distanceSquared(ownerLocation);
-            if (distance > 16 && !npc.getNavigator().isNavigating()) {
+            double followDistance = plugin.getConfig().getDouble("npc.autonomous.follow-distance", 4.0);
+            double wanderRadius = plugin.getConfig().getDouble("npc.autonomous.wander-radius", 5.0);
+            if (distance > followDistance * followDistance && !npc.getNavigator().isNavigating()) {
                 npc.getNavigator().setTarget(ownerLocation);
             } else if (distance < 4 && !npc.getNavigator().isNavigating()
                     && ThreadLocalRandom.current().nextInt(5) == 0) {
                 Location destination = ownerLocation.clone().add(
-                    ThreadLocalRandom.current().nextDouble(-2.5, 2.5), 0,
-                    ThreadLocalRandom.current().nextDouble(-2.5, 2.5));
+                    ThreadLocalRandom.current().nextDouble(-wanderRadius, wanderRadius), 0,
+                    ThreadLocalRandom.current().nextDouble(-wanderRadius, wanderRadius));
                 if (destination.getBlock().isPassable() && destination.clone().add(0, 1, 0).getBlock().isPassable())
                     npc.getNavigator().setTarget(destination);
             }
