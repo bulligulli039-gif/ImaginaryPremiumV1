@@ -14,17 +14,13 @@ public final class AIService {
  public AIService(ImaginaryPremiumV1 plugin){this.plugin=plugin;}
 
  public CompletableFuture<String> reply(String message){ return reply(message, "NPC"); }
- public CompletableFuture<String> reply(String message, String npcName){
-  return CompletableFuture.supplyAsync(()->request(message,npcName));
- }
+ public CompletableFuture<String> reply(String message, String npcName){ return CompletableFuture.supplyAsync(()->request(message,npcName)); }
 
- /** Gemini chooses only from the plugin's allow-listed actions; server code validates again. */
+ /** Gemini selects only a known, non-player-combat Minecraft action. */
  public CompletableFuture<AIIntentParser.Intent> plan(String message, String npcName) {
-  String prompt = "Interpret the Minecraft owner's request and return ONLY one JSON object with keys action,target,reply. " +
-    "Allowed action values: STOP,FOLLOW,COME,LOOK,WOODCUT,MINE_ORE,FARM_CROPS,BUILD_HOUSE,BUILD_TRAP,CRAFT_BASIC,DEFEND,DUEL,CHAT. " +
-    "Use DUEL only when the owner explicitly asks their companion to duel/challenge a named online player; put that exact Minecraft username in target. " +
-    "Never invent a username. For ordinary conversation use CHAT. Keep reply short in the user's language. " +
-    "Request: " + message;
+  String prompt = "Interpret this Minecraft owner's request and return ONLY one JSON object with keys action and reply. " +
+    "Allowed action values: STOP,FOLLOW,COME,LOOK,WOODCUT,MINE_ORE,FARM_CROPS,BUILD_HOUSE,BUILD_TRAP,CRAFT_BASIC,DEFEND,CHAT. " +
+    "For ordinary conversation use CHAT. Do not select actions outside this list. Keep reply short in the user's language. Request: " + message;
   return reply(prompt,npcName).thenApply(AIIntentParser::fromAI);
  }
 
