@@ -63,6 +63,11 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
                     ? "§aImaginary NPC spawned." : "§cNPC could not spawn; check console.");
             return true;
         }
+        if (args[0].equalsIgnoreCase("inventory")) {
+            player.sendMessage(npcManager.openInventory(player)
+                    ? "§aOpened your NPC inventory." : "§cSpawn your NPC first.");
+            return true;
+        }
         if (args[0].equalsIgnoreCase("drop")) {
             if (!npcManager.hasNPC(player)) {
                 player.sendMessage("§cSpawn your NPC first.");
@@ -94,6 +99,7 @@ public class ImaginaryPremiumV1 extends JavaPlugin {
         player.sendMessage("§e/imaginary spawn random §7- Spawn a random companion");
         player.sendMessage("§e/imaginary spawn copy §7- Copy your appearance");
         player.sendMessage("§e/imaginary status §7- Check your NPC");
+        player.sendMessage("§e/imaginary inventory §7- Open NPC storage");
         player.sendMessage("§e/imaginary drop §7- Make your NPC drop a sample item");
         player.sendMessage("§e/imaginary remove §7- Remove your NPC");
         player.sendMessage("§e/imaginary duel <player> §7- Invite a player to a duel");
