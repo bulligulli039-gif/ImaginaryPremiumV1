@@ -51,6 +51,9 @@ public class NPCManager {
             plugin.getConfig().getDouble("npc.spawn-offset.z", 0));
         if (!npc.spawn(spawnAt)) { npc.destroy(); return false; }
         npcs.put(player.getUniqueId(), npc);
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            if (!viewer.getUniqueId().equals(player.getUniqueId())) viewer.hideEntity(plugin, npc.getEntity());
+        }
         startBehavior(player.getUniqueId(), npc);
         long hours = Math.max(1L, plugin.getConfig().getLong("npc.lifetime-hours", 12L));
         BukkitTask expiry = Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -170,6 +173,15 @@ public class NPCManager {
         String name = material.name();
         return name.endsWith("_LOG") || name.endsWith("_WOOD")
             || name.equals("CRIMSON_STEM") || name.equals("WARPED_STEM") || name.equals("BAMBOO_BLOCK");
+    }
+
+    public void hideFrom(Player viewer) {
+        for (Map.Entry<UUID, NPC> entry : npcs.entrySet()) {
+            NPC npc = entry.getValue();
+            if (!entry.getKey().equals(viewer.getUniqueId()) && npc.isSpawned()) {
+                viewer.hideEntity(plugin, npc.getEntity());
+            }
+        }
     }
 
     public NPC getNPC(Player player) { return npcs.get(player.getUniqueId()); }
