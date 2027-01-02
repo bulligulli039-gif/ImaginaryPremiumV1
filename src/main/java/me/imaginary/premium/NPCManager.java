@@ -72,6 +72,9 @@ public class NPCManager {
     }
 
     private void startBehavior(UUID ownerId, NPC npc) {
+        // Use Citizens pathfinding for natural walking movement.
+        double speed = Math.max(0.5, Math.min(2.0, plugin.getConfig().getDouble("npc.movement-speed", 1.0)));
+        npc.getNavigator().getLocalParameters().speedModifier((float) speed);
         int[] autonomousTick = {0};
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             Player owner = Bukkit.getPlayer(ownerId);
@@ -79,7 +82,8 @@ public class NPCManager {
             Location npcLocation = npc.getEntity().getLocation();
             Location ownerLocation = owner.getLocation();
             if (!npcLocation.getWorld().equals(ownerLocation.getWorld())) {
-                if (!stopped.contains(ownerId)) npc.getNavigator().setTarget(ownerLocation);
+                npc.getNavigator().cancelNavigation();
+                stopped.add(ownerId);
                 return;
             }
             faceOwner(npc, owner);
