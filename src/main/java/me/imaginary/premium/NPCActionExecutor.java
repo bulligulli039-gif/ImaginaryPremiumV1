@@ -25,7 +25,7 @@ public final class NPCActionExecutor {
             case BUILD_TRAP -> { ok = manager.buildTrap(owner); return result(ok, name + ": Nearby hostile mob ke paas trap lagane ki koshish kar raha hoon."); }
             case CRAFT_BASIC -> { ok = manager.craftBasic(owner); return result(ok, name + ": Available materials se basic recipe craft kar raha hoon."); }
             case DEFEND -> { ok = manager.defendOwner(owner); return result(ok, name + ": Nearby hostile mob se defend kar raha hoon."); }
-            case UNSUPPORTED -> { return new Result(false, name + ": " + intent.unsupportedLabel() + " ka real action executor abhi add nahi hua; main jhootha success nahi bolunga."); }
+            case UNSUPPORTED -> { return new Result(false, name + ": " + intent.unsupportedLabel()); }
             case CHAT -> { return new Result(false, ""); }
         }
         return new Result(false, name + ": Action start nahi ho paya.");
