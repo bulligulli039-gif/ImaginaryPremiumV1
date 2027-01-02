@@ -167,18 +167,21 @@ public class NPCManager {
     }
 
     public boolean startWoodcut(Player owner) {
+        if (!plugin.getConfig().getBoolean("actions.woodcut.enabled", true)) return false;
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
         Location target = findNearest(owner.getLocation(), npc.getEntity().getLocation(), "wood");
         return setTarget(owner, woodTargets, target);
     }
     public boolean startMining(Player owner) {
+        if (!plugin.getConfig().getBoolean("actions.mining.enabled", true)) return false;
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
         Location target = findNearest(owner.getLocation(), npc.getEntity().getLocation(), "mine");
         return setTarget(owner, mineTargets, target);
     }
     public boolean startFarming(Player owner) {
+        if (!plugin.getConfig().getBoolean("actions.farming.enabled", true)) return false;
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
         Location target = findNearest(owner.getLocation(), npc.getEntity().getLocation(), "farm");
@@ -196,7 +199,9 @@ public class NPCManager {
     private Location findNearest(Location origin, Location from, String kind) {
         Location best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (int x=-8;x<=8;x++) for(int y=-3;y<=5;y++) for(int z=-8;z<=8;z++) {
+        String configKey = kind.equals("wood") ? "actions.woodcut.radius" : kind.equals("mine") ? "actions.mining.radius" : "actions.farming.radius";
+        int radius = Math.max(1, Math.min(16, plugin.getConfig().getInt(configKey, 8)));
+        for (int x=-radius;x<=radius;x++) for(int y=-3;y<=5;y++) for(int z=-radius;z<=radius;z++) {
             Block block = origin.clone().add(x,y,z).getBlock();
             boolean valid = kind.equals("wood") ? isLog(block.getType())
                 : kind.equals("mine") ? isOre(block.getType())
