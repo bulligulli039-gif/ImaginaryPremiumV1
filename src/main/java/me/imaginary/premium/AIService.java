@@ -21,7 +21,7 @@ public final class AIService {
   String prompt = "Interpret this Minecraft owner's request and return ONLY one JSON object with keys action and reply. " +
     "Allowed action values: STOP,FOLLOW,COME,LOOK,WOODCUT,MINE_ORE,FARM_CROPS,BUILD_HOUSE,BUILD_TRAP,CRAFT_BASIC,DEFEND,CHAT. " +
     "For ordinary conversation use CHAT. Do not select actions outside this list. Keep reply short in the user's language. Request: " + message;
-  return reply(prompt,npcName).thenApply(AIIntentParser::fromAI);
+  return reply(prompt,npcName).thenApply(raw -> raw != null && raw.trim().startsWith("{") ? AIIntentParser.fromAI(raw) : new AIIntentParser.Intent(AIIntentParser.Action.CHAT, "", "", raw == null ? "AI reply nahi mila." : raw));
  }
 
  private String request(String message,String npcName){
