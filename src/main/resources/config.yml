@@ -3,6 +3,8 @@ npc:
   name-format: "{name}"
   default-mode: random
   lifetime-hours: 12
+  # Citizens pathfinding speed multiplier; plugin clamps this to 0.5-2.0.
+  movement-speed: 1.0
   autonomous:
     enabled: true
     follow-distance: 4.0
