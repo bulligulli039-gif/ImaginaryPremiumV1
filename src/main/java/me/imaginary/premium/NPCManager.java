@@ -6,8 +6,10 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
@@ -23,6 +25,8 @@ public class NPCManager {
     private final Map<UUID, BukkitTask> expiryTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> behaviorTasks = new HashMap<>();
     private final Map<UUID, Location> woodTargets = new HashMap<>();
+    private final Map<UUID, Location> mineTargets = new HashMap<>();
+    private final Map<UUID, Location> farmTargets = new HashMap<>();
     private final Set<UUID> stopped = new HashSet<>();
     private final AppearanceManager appearance;
     private final ImaginaryPremiumV1 plugin;
@@ -36,9 +40,7 @@ public class NPCManager {
         remove(player);
         String generatedName = NameGenerator.generate();
         String format = plugin.getConfig().getString("npc.name-format", "{name}");
-        String name = format.replace("{name}", generatedName)
-            .replace("{player}", player.getName())
-            .replace("{username}", player.getName());
+        String name = format.replace("{name}", generatedName).replace("{player}", player.getName()).replace("{username}", player.getName());
         if (name.isBlank()) name = generatedName;
         if (name.length() > 16) name = name.substring(0, 16);
         NPC npc = CitizensAPI.getNPCRegistry().createNPC(EntityType.PLAYER, name);
@@ -48,28 +50,25 @@ public class NPCManager {
             plugin.getConfig().getDouble("npc.spawn-offset.x", 2),
             plugin.getConfig().getDouble("npc.spawn-offset.y", 0),
             plugin.getConfig().getDouble("npc.spawn-offset.z", 0));
-        if (!npc.spawn(spawnAt)) { npc.destroy(); return false; }
+        if (!npc.spawn(spawnAt)) { npc.destroy(); NameGenerator.release(generatedName); return false; }
         npcs.put(player.getUniqueId(), npc);
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (!viewer.getUniqueId().equals(player.getUniqueId())) viewer.hideEntity(plugin, npc.getEntity());
         }
         startBehavior(player.getUniqueId(), npc);
         long hours = Math.max(1L, plugin.getConfig().getLong("npc.lifetime-hours", 12L));
-        BukkitTask expiry = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        expiryTasks.put(player.getUniqueId(), Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Player owner = Bukkit.getPlayer(player.getUniqueId());
             if (owner != null) owner.sendMessage("§eYour NPC session has ended.");
             removeById(player.getUniqueId());
-        }, hours * 60L * 60L * 20L);
-        expiryTasks.put(player.getUniqueId(), expiry);
+        }, hours * 60L * 60L * 20L));
         return true;
     }
 
     private void startBehavior(UUID ownerId, NPC npc) {
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             Player owner = Bukkit.getPlayer(ownerId);
-            if (owner == null || !owner.isOnline() || !npc.isSpawned()) {
-                removeById(ownerId); return;
-            }
+            if (owner == null || !owner.isOnline() || !npc.isSpawned()) { removeById(ownerId); return; }
             Location npcLocation = npc.getEntity().getLocation();
             Location ownerLocation = owner.getLocation();
             if (!npcLocation.getWorld().equals(ownerLocation.getWorld())) {
@@ -77,31 +76,16 @@ public class NPCManager {
                 return;
             }
             faceOwner(npc, owner);
-            Location woodTarget = woodTargets.get(ownerId);
-            if (woodTarget != null) {
-                if (!woodTarget.getWorld().equals(npcLocation.getWorld()) || woodTarget.getBlock().getType().isAir()) {
-                    woodTargets.remove(ownerId);
-                    owner.sendMessage("§7NPC: Abhi paas mein kaatne layak lakdi nahi mili.");
-                } else if (npcLocation.distanceSquared(woodTarget) <= 4.0) {
-                    Block block = woodTarget.getBlock();
-                    if (isLog(block.getType())) {
-                        block.breakNaturally();
-                        owner.sendMessage("§aNPC ne ek log block kaat diya.");
-                    }
-                    woodTargets.remove(ownerId);
-                    npc.getNavigator().cancelNavigation();
-                } else if (!npc.getNavigator().isNavigating()) npc.getNavigator().setTarget(woodTarget);
-                return;
-            }
-            if (stopped.contains(ownerId)) return;
-            if (!plugin.getConfig().getBoolean("npc.autonomous.enabled", true)) return;
+            if (handleTarget(owner, npc, woodTargets, "wood")) return;
+            if (handleTarget(owner, npc, mineTargets, "mine")) return;
+            if (handleTarget(owner, npc, farmTargets, "farm")) return;
+            if (stopped.contains(ownerId) || !plugin.getConfig().getBoolean("npc.autonomous.enabled", true)) return;
             double distance = npcLocation.distanceSquared(ownerLocation);
             double followDistance = plugin.getConfig().getDouble("npc.autonomous.follow-distance", 4.0);
             double wanderRadius = plugin.getConfig().getDouble("npc.autonomous.wander-radius", 5.0);
             if (distance > followDistance * followDistance && !npc.getNavigator().isNavigating()) {
                 npc.getNavigator().setTarget(ownerLocation);
-            } else if (distance < 4 && !npc.getNavigator().isNavigating()
-                    && ThreadLocalRandom.current().nextInt(5) == 0) {
+            } else if (distance < 4 && !npc.getNavigator().isNavigating() && ThreadLocalRandom.current().nextInt(5) == 0) {
                 Location destination = ownerLocation.clone().add(
                     ThreadLocalRandom.current().nextDouble(-wanderRadius, wanderRadius), 0,
                     ThreadLocalRandom.current().nextDouble(-wanderRadius, wanderRadius));
@@ -110,6 +94,40 @@ public class NPCManager {
             }
         }, 10L, 10L);
         behaviorTasks.put(ownerId, task);
+    }
+
+    private boolean handleTarget(Player owner, NPC npc, Map<UUID, Location> targets, String kind) {
+        Location target = targets.get(owner.getUniqueId());
+        if (target == null) return false;
+        if (!target.getWorld().equals(npc.getEntity().getWorld()) || target.getBlock().getType().isAir()) {
+            targets.remove(owner.getUniqueId());
+            owner.sendMessage("§7NPC: Target ab available nahi hai.");
+            return true;
+        }
+        if (npc.getEntity().getLocation().distanceSquared(target) > 4.0) {
+            if (!npc.getNavigator().isNavigating()) npc.getNavigator().setTarget(target);
+            return true;
+        }
+        Block block = target.getBlock();
+        if (kind.equals("wood") && isLog(block.getType())) {
+            block.breakNaturally();
+            owner.sendMessage("§a" + npc.getName() + " ne ek log kaat diya.");
+        } else if (kind.equals("mine") && isOre(block.getType())) {
+            block.breakNaturally(new ItemStack(Material.DIAMOND_PICKAXE));
+            owner.sendMessage("§a" + npc.getName() + " ne ek ore mine kiya.");
+        } else if (kind.equals("farm") && isCrop(block.getType()) && block.getBlockData() instanceof Ageable age && age.getAge() >= age.getMaximumAge()) {
+            Material crop = block.getType();
+            block.breakNaturally();
+            block.setType(crop);
+            if (block.getBlockData() instanceof Ageable replanted) {
+                replanted.setAge(0);
+                block.setBlockData(replanted);
+            }
+            owner.sendMessage("§a" + npc.getName() + " ne ek mature crop harvest karke replant kiya.");
+        }
+        targets.remove(owner.getUniqueId());
+        npc.getNavigator().cancelNavigation();
+        return true;
     }
 
     private void faceOwner(NPC npc, Player owner) {
@@ -126,7 +144,7 @@ public class NPCManager {
     public boolean stop(Player owner) {
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
-        woodTargets.remove(owner.getUniqueId());
+        clearTargets(owner.getUniqueId());
         stopped.add(owner.getUniqueId());
         npc.getNavigator().cancelNavigation();
         return true;
@@ -136,15 +154,11 @@ public class NPCManager {
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
         stopped.remove(owner.getUniqueId());
-        woodTargets.remove(owner.getUniqueId());
+        clearTargets(owner.getUniqueId());
         npc.getNavigator().setTarget(owner.getLocation());
         return true;
     }
-
-    public boolean comeHere(Player owner) {
-        return follow(owner);
-    }
-
+    public boolean comeHere(Player owner) { return follow(owner); }
     public boolean lookAtOwner(Player owner) {
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
@@ -155,57 +169,76 @@ public class NPCManager {
     public boolean startWoodcut(Player owner) {
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
+        Location target = findNearest(owner.getLocation(), npc.getEntity().getLocation(), "wood");
+        return setTarget(owner, woodTargets, target);
+    }
+    public boolean startMining(Player owner) {
+        NPC npc = getNPC(owner);
+        if (npc == null || !npc.isSpawned()) return false;
+        Location target = findNearest(owner.getLocation(), npc.getEntity().getLocation(), "mine");
+        return setTarget(owner, mineTargets, target);
+    }
+    public boolean startFarming(Player owner) {
+        NPC npc = getNPC(owner);
+        if (npc == null || !npc.isSpawned()) return false;
+        Location target = findNearest(owner.getLocation(), npc.getEntity().getLocation(), "farm");
+        return setTarget(owner, farmTargets, target);
+    }
+    private boolean setTarget(Player owner, Map<UUID, Location> map, Location target) {
+        if (target == null) return false;
+        clearTargets(owner.getUniqueId());
         stopped.remove(owner.getUniqueId());
-        Location origin = owner.getLocation();
-        Block nearest = null;
-        double best = Double.MAX_VALUE;
-        for (int x = -8; x <= 8; x++) for (int y = -3; y <= 5; y++) for (int z = -8; z <= 8; z++) {
-            Block block = origin.clone().add(x, y, z).getBlock();
-            if (!isLog(block.getType())) continue;
-            double distance = block.getLocation().distanceSquared(npc.getEntity().getLocation());
-            if (distance < best) { best = distance; nearest = block; }
-        }
-        if (nearest == null) return false;
-        woodTargets.put(owner.getUniqueId(), nearest.getLocation());
-        npc.getNavigator().setTarget(nearest.getLocation());
+        map.put(owner.getUniqueId(), target);
+        NPC npc = getNPC(owner);
+        npc.getNavigator().setTarget(target);
         return true;
     }
-
-    private boolean isLog(Material material) {
-        String name = material.name();
-        return name.endsWith("_LOG") || name.endsWith("_WOOD")
-            || name.equals("CRIMSON_STEM") || name.equals("WARPED_STEM") || name.equals("BAMBOO_BLOCK");
+    private Location findNearest(Location origin, Location from, String kind) {
+        Location best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int x=-8;x<=8;x++) for(int y=-3;y<=5;y++) for(int z=-8;z<=8;z++) {
+            Block block = origin.clone().add(x,y,z).getBlock();
+            boolean valid = kind.equals("wood") ? isLog(block.getType())
+                : kind.equals("mine") ? isOre(block.getType())
+                : isCrop(block.getType()) && block.getBlockData() instanceof Ageable age && age.getAge() >= age.getMaximumAge();
+            if (!valid) continue;
+            double distance = block.getLocation().distanceSquared(from);
+            if (distance < bestDistance) { bestDistance = distance; best = block.getLocation(); }
+        }
+        return best;
     }
-
+    private void clearTargets(UUID id) {
+        woodTargets.remove(id); mineTargets.remove(id); farmTargets.remove(id);
+    }
+    private boolean isLog(Material m) {
+        String n=m.name(); return n.endsWith("_LOG") || n.endsWith("_WOOD") || n.equals("CRIMSON_STEM") || n.equals("WARPED_STEM") || n.equals("BAMBOO_BLOCK");
+    }
+    private boolean isOre(Material m) {
+        String n=m.name(); return n.endsWith("_ORE") || n.equals("ANCIENT_DEBRIS");
+    }
+    private boolean isCrop(Material m) {
+        return m == Material.WHEAT || m == Material.CARROTS || m == Material.POTATOES || m == Material.BEETROOTS;
+    }
     public void hideFrom(Player viewer) {
-        for (Map.Entry<UUID, NPC> entry : npcs.entrySet()) {
-            NPC npc = entry.getValue();
-            if (!entry.getKey().equals(viewer.getUniqueId()) && npc.isSpawned()) {
-                viewer.hideEntity(plugin, npc.getEntity());
-            }
+        for (Map.Entry<UUID,NPC> entry : npcs.entrySet()) {
+            NPC npc=entry.getValue();
+            if (!entry.getKey().equals(viewer.getUniqueId()) && npc.isSpawned()) viewer.hideEntity(plugin,npc.getEntity());
         }
     }
-
     public NPC getNPC(Player player) { return npcs.get(player.getUniqueId()); }
     public void remove(Player player) { removeById(player.getUniqueId()); }
-
-    public void removeById(UUID ownerId) {
-        BukkitTask expiry = expiryTasks.remove(ownerId);
-        if (expiry != null) expiry.cancel();
-        BukkitTask behavior = behaviorTasks.remove(ownerId);
-        if (behavior != null) behavior.cancel();
-        woodTargets.remove(ownerId);
-        stopped.remove(ownerId);
-        NPC npc = npcs.remove(ownerId);
-        if (npc != null) {
+    public void removeById(UUID id) {
+        BukkitTask expiry=expiryTasks.remove(id); if(expiry!=null) expiry.cancel();
+        BukkitTask behavior=behaviorTasks.remove(id); if(behavior!=null) behavior.cancel();
+        clearTargets(id); stopped.remove(id);
+        NPC npc=npcs.remove(id);
+        if(npc!=null) {
+            NameGenerator.release(npc.getName());
             npc.getNavigator().cancelNavigation();
-            if (npc.isSpawned()) npc.despawn();
+            if(npc.isSpawned()) npc.despawn();
             npc.destroy();
         }
     }
-
     public boolean hasNPC(Player player) { return npcs.containsKey(player.getUniqueId()); }
-    public void removeAll() {
-        for (UUID id : npcs.keySet().toArray(new UUID[0])) removeById(id);
-    }
+    public void removeAll() { for(UUID id:npcs.keySet().toArray(new UUID[0])) removeById(id); }
 }
