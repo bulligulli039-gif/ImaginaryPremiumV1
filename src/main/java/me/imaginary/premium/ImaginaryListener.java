@@ -28,10 +28,9 @@ public class ImaginaryListener implements Listener {
     public void onOwnerChat(AsyncChatEvent event) {
         UUID id=event.getPlayer().getUniqueId();
         String msg=PlainTextComponentSerializer.plainText().serialize(event.message());
-        if(!npcManager.hasNPC(event.getPlayer()) || !plugin.getConfig().getBoolean("chat.enabled",true)) return;
         Bukkit.getScheduler().runTask(plugin,()->{
             Player owner=Bukkit.getPlayer(id);
-            if(owner==null || !npcManager.hasNPC(owner)) return;
+            if(owner==null || !plugin.getConfig().getBoolean("chat.enabled",true) || !npcManager.hasNPC(owner)) return;
             String low=msg.toLowerCase(java.util.Locale.ROOT).trim();
             if(has(low,"stop","wait here","ruk ja","yahin ruk","mat aana")) { tell(owner,npcManager.stop(owner)?"Theek hai, yahin rukta hoon.":"Abhi ruk nahi pa raha."); return; }
             if(has(low,"follow me","mere peeche","follow karo","mere sath aa","follow kar")) { tell(owner,npcManager.follow(owner)?"Theek hai, tumhare peeche aa raha hoon.":"Pehle mujhe spawn karo."); return; }
