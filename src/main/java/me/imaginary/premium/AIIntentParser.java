@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /** Safe, allow-listed actions. AI output is validated before any action can run. */
 public final class AIIntentParser {
-    public enum Action { STOP, FOLLOW, COME, LOOK, WOODCUT, MINE_ORE, FARM_CROPS, BUILD_HOUSE, BUILD_TRAP, CRAFT_BASIC, DEFEND, DUEL, UNSUPPORTED, CHAT }
+    public enum Action { STOP, FOLLOW, COME, LOOK, WOODCUT, MINE_ORE, FARM_CROPS, BUILD_HOUSE, BUILD_TRAP, CRAFT_BASIC, DEFEND, UNSUPPORTED, CHAT }
     public record Intent(Action action, String unsupportedLabel, String targetName, String replyText) {
         public Intent(Action action, String unsupportedLabel) { this(action, unsupportedLabel, "", ""); }
     }
@@ -26,28 +26,26 @@ public final class AIIntentParser {
         if (contains(s, "build trap", "trap banao", "trap lagao", "cobweb trap")) return new Intent(Action.BUILD_TRAP, "");
         if (contains(s, "craft", "make planks", "sticks banao", "crafting table", "item banao")) return new Intent(Action.CRAFT_BASIC, "");
         if (contains(s, "defend me", "protect me", "mobs se bachao", "mob ko maro", "attack mob", "mere liye fight")) return new Intent(Action.DEFEND, "");
-        if (contains(s, "pvp", "fight player", "attack player", "duel")) return new Intent(Action.UNSUPPORTED, "duel start karne ke liye /imaginary duel <player> use karo");
+        if (contains(s, "pvp", "fight player", "attack player", "duel")) return new Intent(Action.UNSUPPORTED, "Main player-combat actions execute nahi karta.");
         return new Intent(Action.CHAT, "");
     }
 
-    /** Reads only known action names and a short Minecraft username from model JSON. */
     public static Intent fromAI(String json) {
         String action = field(json, "action").toUpperCase(Locale.ROOT);
-        String target = field(json, "target").replaceAll("[^A-Za-z0-9_]", "");
         String reply = field(json, "reply");
         try {
             Action parsed = Action.valueOf(action);
             if (parsed == Action.UNSUPPORTED || parsed == Action.CHAT) return new Intent(Action.CHAT, "", "", reply);
-            if (parsed == Action.DUEL && target.isBlank()) return new Intent(Action.CHAT, "", "", "Duel ke liye player ka exact username bolo.");
-            return new Intent(parsed, "", target, reply);
+            return new Intent(parsed, "", "", reply);
         } catch (IllegalArgumentException ex) {
             return new Intent(Action.CHAT, "", "", reply);
         }
     }
 
     private static String field(String json, String key) {
-        Matcher m = Pattern.compile("\\"" + key + "\\"\\s*:\\s*\\"((?:\\\\\\"|[^\\"])*)\\"", Pattern.CASE_INSENSITIVE).matcher(json);
-        return m.find() ? m.group(1).replace("\\\"", "\"").replace("\\n", " ") : "";
+        Pattern pattern = Pattern.compile("\\"" + Pattern.quote(key) + "\\"\\s*:\\s*\\"((?:\\\\.|[^\\"\\\\])*)\\"", Pattern.CASE_INSENSITIVE);
+        Matcher matcher = pattern.matcher(json);
+        return matcher.find() ? matcher.group(1).replace("\\\"", "\"").replace("\\n", " ").replace("\\r", " ") : "";
     }
     private static boolean contains(String text, String... terms) {
         for (String term : terms) if (text.contains(term)) return true;
