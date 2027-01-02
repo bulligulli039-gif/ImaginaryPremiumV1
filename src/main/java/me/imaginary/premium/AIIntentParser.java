@@ -1,8 +1,6 @@
 package me.imaginary.premium;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Safe, allow-listed actions. AI output is validated before any action can run. */
 public final class AIIntentParser {
@@ -43,10 +41,36 @@ public final class AIIntentParser {
     }
 
     private static String field(String json, String key) {
-        Pattern pattern = Pattern.compile("\\"" + Pattern.quote(key) + "\\"\\s*:\\s*\\"((?:\\\\.|[^\\"\\\\])*)\\"", Pattern.CASE_INSENSITIVE);
-        Matcher matcher = pattern.matcher(json);
-        return matcher.find() ? matcher.group(1).replace("\\\"", "\"").replace("\\n", " ").replace("\\r", " ") : "";
+        String token = "\"" + key + "\"";
+        int index = json.indexOf(token);
+        if (index < 0) return "";
+        int colon = json.indexOf(':', index + token.length());
+        if (colon < 0) return "";
+        int quote = json.indexOf('"', colon + 1);
+        if (quote < 0) return "";
+        StringBuilder value = new StringBuilder();
+        boolean escaped = false;
+        for (int i = quote + 1; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (escaped) {
+                switch (c) {
+                    case 'n' -> value.append(' ');
+                    case 'r', 't' -> value.append(' ');
+                    case '"', '\\', '/' -> value.append(c);
+                    default -> value.append(c);
+                }
+                escaped = false;
+            } else if (c == '\\') {
+                escaped = true;
+            } else if (c == '"') {
+                return value.toString().trim();
+            } else {
+                value.append(c);
+            }
+        }
+        return "";
     }
+
     private static boolean contains(String text, String... terms) {
         for (String term : terms) if (text.contains(term)) return true;
         return false;
