@@ -224,6 +224,118 @@ public class NPCManager {
     private boolean isCrop(Material m) {
         return m == Material.WHEAT || m == Material.CARROTS || m == Material.POTATOES || m == Material.BEETROOTS;
     }
+
+    public boolean buildHouse(Player owner) {
+        NPC npc = getNPC(owner);
+        if (npc == null || !npc.isSpawned()) return false;
+        Material plank = firstPlank(owner);
+        if (plank == null || count(owner, plank) < 40) return false;
+        Location base = npc.getEntity().getLocation().getBlock().getLocation();
+        if (!base.getWorld().equals(owner.getWorld())) return false;
+        // Validate a compact 3x3 hut footprint before changing any blocks.
+        for (int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) for(int y=0;y<=2;y++) {
+            Material type=base.clone().add(x,y,z).getBlock().getType();
+            if (!type.isAir() && !type.isReplaceable()) return false;
+        }
+        consume(owner, plank, 40);
+        for (int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) {
+            base.clone().add(x,-1,z).getBlock().setType(plank);
+            base.clone().add(x,2,z).getBlock().setType(plank);
+            if (x==-1 || x==1 || z==-1 || z==1) {
+                for(int y=0;y<=1;y++) {
+                    if (x==0 && z==-1 && y<=1) continue;
+                    base.clone().add(x,y,z).getBlock().setType(plank);
+                }
+            }
+        }
+        owner.sendMessage("§a" + npc.getName() + " ne 3x3 wooden shelter banaya.");
+        return true;
+    }
+
+    public boolean buildTrap(Player owner) {
+        NPC npc=getNPC(owner);
+        if(npc==null || !npc.isSpawned() || count(owner, Material.COBWEB)<4) return false;
+        org.bukkit.entity.LivingEntity target = npc.getEntity().getWorld().getNearbyEntities(npc.getEntity().getLocation(),6,3,6)
+            .stream().filter(e -> e instanceof org.bukkit.entity.Monster)
+            .map(e -> (org.bukkit.entity.LivingEntity)e)
+            .min(java.util.Comparator.comparingDouble(e -> e.getLocation().distanceSquared(npc.getEntity().getLocation()))).orElse(null);
+        if(target==null) return false;
+        Location at=target.getLocation().getBlock().getLocation();
+        int placed=0;
+        int[][] offsets={{1,0},{-1,0},{0,1},{0,-1}};
+        for(int[] o:offsets) {
+            Block b=at.clone().add(o[0],0,o[1]).getBlock();
+            if(b.isEmpty() && placed<4) { b.setType(Material.COBWEB); placed++; }
+        }
+        if(placed==0) return false;
+        consume(owner,Material.COBWEB,placed);
+        owner.sendMessage("§a" + npc.getName() + " ne nearby hostile mob ke around cobweb trap lagaya.");
+        return true;
+    }
+
+    public boolean craftBasic(Player owner) {
+        NPC npc=getNPC(owner);
+        if(npc==null || !npc.isSpawned()) return false;
+        // Supported starter recipes: logs -> planks, planks -> sticks, planks -> crafting table.
+        Material log=null;
+        for(Material m:Material.values()) if(m.name().endsWith("_LOG") && count(owner,m)>=1){log=m;break;}
+        if(log!=null) {
+            consume(owner,log,1);
+            Material output=Material.matchMaterial(log.name().substring(0,log.name().length()-4)+"_PLANKS");
+            if(output==null) output=Material.OAK_PLANKS;
+            give(owner,new ItemStack(output,4));
+            owner.sendMessage("§a"+npc.getName()+" ne 1 log se 4 planks banaye.");
+            return true;
+        }
+        Material plank=firstPlank(owner);
+        if(plank!=null && count(owner,plank)>=2) {
+            consume(owner,plank,2);
+            give(owner,new ItemStack(Material.STICK,4));
+            owner.sendMessage("§a"+npc.getName()+" ne 4 sticks craft kiye.");
+            return true;
+        }
+        if(plank!=null && count(owner,plank)>=4) {
+            consume(owner,plank,4);
+            give(owner,new ItemStack(Material.CRAFTING_TABLE,1));
+            owner.sendMessage("§a"+npc.getName()+" ne crafting table craft ki.");
+            return true;
+        }
+        return false;
+    }
+
+    public boolean defendOwner(Player owner) {
+        NPC npc=getNPC(owner);
+        if(npc==null || !npc.isSpawned()) return false;
+        org.bukkit.entity.LivingEntity target=npc.getEntity().getWorld().getNearbyEntities(owner.getLocation(),8,4,8)
+            .stream().filter(e -> e instanceof org.bukkit.entity.Monster)
+            .map(e -> (org.bukkit.entity.LivingEntity)e)
+            .min(java.util.Comparator.comparingDouble(e -> e.getLocation().distanceSquared(owner.getLocation()))).orElse(null);
+        if(target==null) return false;
+        npc.getNavigator().setTarget(target, true);
+        target.damage(3.0, npc.getEntity());
+        owner.sendMessage("§a"+npc.getName()+" ne nearby hostile mob par attack kiya.");
+        return true;
+    }
+
+    private Material firstPlank(Player p) {
+        for(Material m:Material.values()) if(m.name().endsWith("_PLANKS") && count(p,m)>0) return m;
+        return null;
+    }
+    private int count(Player p, Material m) {
+        int total=0; for(ItemStack it:p.getInventory().getStorageContents()) if(it!=null && it.getType()==m) total+=it.getAmount(); return total;
+    }
+    private void consume(Player p, Material m, int amount) {
+        for(int i=0;i<p.getInventory().getStorageContents().length && amount>0;i++) {
+            ItemStack it=p.getInventory().getItem(i);
+            if(it==null || it.getType()!=m) continue;
+            int take=Math.min(amount,it.getAmount()); it.setAmount(it.getAmount()-take); amount-=take;
+            if(it.getAmount()<=0) p.getInventory().setItem(i,null);
+        }
+    }
+    private void give(Player p, ItemStack item) {
+        p.getInventory().addItem(item).values().forEach(left->p.getWorld().dropItemNaturally(p.getLocation(),left));
+    }
+
     public void hideFrom(Player viewer) {
         for (Map.Entry<UUID,NPC> entry : npcs.entrySet()) {
             NPC npc=entry.getValue();
