@@ -230,6 +230,7 @@ public class NPCManager {
     }
 
     public boolean buildHouse(Player owner) {
+        if (!plugin.getConfig().getBoolean("actions.house.enabled", true)) return false;
         NPC npc = getNPC(owner);
         if (npc == null || !npc.isSpawned()) return false;
         Material plank = firstPlank(owner);
@@ -257,6 +258,7 @@ public class NPCManager {
     }
 
     public boolean buildTrap(Player owner) {
+        if (!plugin.getConfig().getBoolean("actions.trap.enabled", true)) return false;
         NPC npc=getNPC(owner);
         if(npc==null || !npc.isSpawned() || count(owner, Material.COBWEB)<4) return false;
         org.bukkit.entity.LivingEntity target = npc.getEntity().getWorld().getNearbyEntities(npc.getEntity().getLocation(),6,3,6)
@@ -278,6 +280,7 @@ public class NPCManager {
     }
 
     public boolean craftBasic(Player owner) {
+        if (!plugin.getConfig().getBoolean("actions.crafting.enabled", true)) return false;
         NPC npc=getNPC(owner);
         if(npc==null || !npc.isSpawned()) return false;
         // Supported starter recipes: logs -> planks, planks -> sticks, planks -> crafting table.
@@ -308,6 +311,7 @@ public class NPCManager {
     }
 
     public boolean defendOwner(Player owner) {
+        if (!plugin.getConfig().getBoolean("actions.defense.enabled", true)) return false;
         NPC npc=getNPC(owner);
         if(npc==null || !npc.isSpawned()) return false;
         org.bukkit.entity.LivingEntity target=npc.getEntity().getWorld().getNearbyEntities(owner.getLocation(),8,4,8)
