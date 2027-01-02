@@ -10,6 +10,7 @@ import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
@@ -22,6 +23,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class NPCManager {
     private final Map<UUID, NPC> npcs = new HashMap<>();
+    private final Map<UUID, Inventory> npcInventories = new HashMap<>();
     private final Map<UUID, BukkitTask> expiryTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> behaviorTasks = new HashMap<>();
     private final Map<UUID, Location> woodTargets = new HashMap<>();
@@ -58,6 +60,7 @@ public class NPCManager {
             plugin.getConfig().getDouble("npc.spawn-offset.z", 0));
         if (!npc.spawn(spawnAt)) { npc.destroy(); NameGenerator.release(generatedName); return false; }
         npcs.put(player.getUniqueId(), npc);
+        npcInventories.put(player.getUniqueId(), Bukkit.createInventory(null, 27, "§8" + name + "'s Inventory"));
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (!viewer.getUniqueId().equals(player.getUniqueId())) viewer.hideEntity(plugin, npc.getEntity());
         }
@@ -121,14 +124,26 @@ public class NPCManager {
             return true;
         }
         Block block = target.getBlock();
-        if (kind.equals("wood") && isLog(block.getType())) {
-            block.breakNaturally(); owner.sendMessage("§a" + npc.getName() + " ne ek log kaat diya.");
-        } else if (kind.equals("mine") && isOre(block.getType())) {
-            block.breakNaturally(new ItemStack(Material.DIAMOND_PICKAXE)); owner.sendMessage("§a" + npc.getName() + " ne ek ore mine kiya.");
-        } else if (kind.equals("farm") && isCrop(block.getType()) && block.getBlockData() instanceof Ageable age && age.getAge() >= age.getMaximumAge()) {
-            Material crop = block.getType(); block.breakNaturally(); block.setType(crop);
-            if (block.getBlockData() instanceof Ageable replanted) { replanted.setAge(0); block.setBlockData(replanted); }
-            owner.sendMessage("§a" + npc.getName() + " ne ek mature crop harvest karke replant kiya.");
+        Inventory bag = npcInventories.computeIfAbsent(owner.getUniqueId(), id -> Bukkit.createInventory(null, 27, "§8" + npc.getName() + "'s Inventory"));
+        ItemStack tool = kind.equals("mine") ? findPickaxe(bag) : kind.equals("wood") ? findAxe(bag) : new ItemStack(Material.AIR);
+        if (kind.equals("mine") && tool.getType().isAir()) {
+            targets.remove(owner.getUniqueId()); npc.getNavigator().cancelNavigation();
+            owner.sendMessage("§cNPC inventory mein pickaxe rakho: /imaginary inventory"); return true;
+        }
+        if ((kind.equals("wood") && isLog(block.getType())) || (kind.equals("mine") && isOre(block.getType()))
+                || (kind.equals("farm") && isCrop(block.getType()) && block.getBlockData() instanceof Ageable age && age.getAge() >= age.getMaximumAge())) {
+            Material crop = block.getType();
+            java.util.Collection<ItemStack> drops = block.getDrops(tool.getType().isAir() ? null : tool);
+            block.setType(Material.AIR);
+            for (ItemStack drop : drops) {
+                Map<Integer, ItemStack> overflow = bag.addItem(drop.clone());
+                overflow.values().forEach(left -> owner.getWorld().dropItemNaturally(block.getLocation(), left));
+            }
+            if (kind.equals("farm")) {
+                block.setType(crop);
+                if (block.getBlockData() instanceof Ageable replanted) { replanted.setAge(0); block.setBlockData(replanted); }
+            }
+            owner.sendMessage("§a" + npc.getName() + " ne task complete kiya. Drops NPC inventory mein hain.");
         }
         targets.remove(owner.getUniqueId()); npc.getNavigator().cancelNavigation(); return true;
     }
@@ -245,6 +260,20 @@ public class NPCManager {
             .min(java.util.Comparator.comparingDouble(e -> e.getLocation().distanceSquared(owner.getLocation()))).orElse(null);
         if(target==null) return false; target.damage(3.0,npc.getEntity()); owner.sendMessage("§a"+npc.getName()+" ne nearby hostile mob par attack kiya."); return true;
     }
+    public boolean openInventory(Player owner) {
+        if (!hasNPC(owner)) return false;
+        Inventory bag = npcInventories.computeIfAbsent(owner.getUniqueId(), id -> Bukkit.createInventory(null, 27, "§8NPC Inventory"));
+        owner.openInventory(bag);
+        return true;
+    }
+    private ItemStack findPickaxe(Inventory inventory) {
+        for (ItemStack item : inventory.getContents()) if (item != null && item.getType().name().endsWith("_PICKAXE")) return item;
+        return new ItemStack(Material.AIR);
+    }
+    private ItemStack findAxe(Inventory inventory) {
+        for (ItemStack item : inventory.getContents()) if (item != null && item.getType().name().endsWith("_AXE")) return item;
+        return new ItemStack(Material.AIR);
+    }
     private Material firstPlank(Player p) { for(Material m:Material.values()) if(m.name().endsWith("_PLANKS") && count(p,m)>0) return m; return null; }
     private int count(Player p, Material m) { int total=0; for(ItemStack it:p.getInventory().getStorageContents()) if(it!=null && it.getType()==m) total+=it.getAmount(); return total; }
     private void consume(Player p, Material m, int amount) {
@@ -262,7 +291,7 @@ public class NPCManager {
     public void removeById(UUID id) {
         BukkitTask expiry=expiryTasks.remove(id); if(expiry!=null) expiry.cancel();
         BukkitTask behavior=behaviorTasks.remove(id); if(behavior!=null) behavior.cancel();
-        clearTargets(id); stopped.remove(id); NPC npc=npcs.remove(id);
+        clearTargets(id); stopped.remove(id); npcInventories.remove(id); NPC npc=npcs.remove(id);
         if(npc!=null) { NameGenerator.release(npc.getName()); npc.getNavigator().cancelNavigation(); if(npc.isSpawned()) npc.despawn(); npc.destroy(); }
     }
     public boolean hasNPC(Player player) { return npcs.containsKey(player.getUniqueId()); }
